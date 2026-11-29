@@ -325,45 +325,32 @@ public class NesRunner
 
     public void DrawScreen(byte startScanline = 0, byte endScanline = 239)
     {
-        bool setbackgroundcolor = true;
-        bool drawSprites = (_ppu.PpuMask & 0x10) != 0;
-        bool drawBackground = (_ppu.PpuMask & 0x08) != 0;
+        bool shouldDrawSprites = (_ppu.PpuMask & 0x10) != 0;
+        bool shouldDrawBackground = (_ppu.PpuMask & 0x08) != 0;
+        bool isTallSprite = (_ppu.PpuCtrl & 0x20) != 0;
+        int spriteHeigth = isTallSprite ? 16 : 8;
 
-        if (setbackgroundcolor)
-            for (int y = startScanline; y <= endScanline; y++)
-                for (int x = 0; x < 256; x++)
-                {
-                    _screen[x + y * 256] = _ppu.BackgroundColorIndex;
-                    _pixelMask[x + y * 256] = 0;
-                }
+        // Init screen
+        for (int y = startScanline; y <= endScanline; y++)
+            for (int x = 0; x < 256; x++)
+            {
+                _screen[x + y * 256] = _ppu.BackgroundColorIndex;
+                _pixelMask[x + y * 256] = 0;
+            }
 
-        byte GetSpriteY(int sprite) => _ppu.Oam[sprite * 4 + 0];
-        byte GetSpriteX(int sprite) => _ppu.Oam[sprite * 4 + 3];
         bool IsSpriteBehindBackground(int sprite) => (_ppu.Oam[sprite * 4 + 2] & 0x20) != 0;
 
-        void drawSprite(int index)
+        void DrawSprites(Predicate<int> predicate)
         {
-            var spriteX = GetSpriteX(index);
-            var spriteY = GetSpriteY(index) + SpriteYOffset;
-            for (int y = 0; y < 8; y++)
-                if (spriteY + y >= startScanline && spriteY + y <= endScanline)
-                    for (int x = 0; x < 8; x++)
-                    {
-                        if (spriteX + x < 256)
-                        {
-                            var screenIndex = (spriteX + x) + (spriteY + y) * 256;
-                            if (screenIndex < _screen.Length)
-                                _screen[screenIndex] = DrawSpritePixel(index, x, y, screenIndex);
-                        }
-                    }
+            if (shouldDrawSprites)
+                for (int i = 0; i < 64; i++)
+                    if (predicate(i))
+                        DrawSprite(i, isTallSprite, startScanline, endScanline);
         }
 
-        if (drawSprites)
-            for (int i = 0; i < 64; i++)
-                if (IsSpriteBehindBackground(i))
-                    drawSprite(i);
+        DrawSprites(IsSpriteBehindBackground);
 
-        if (drawBackground)
+        if (shouldDrawBackground)
             for (int y = startScanline; y <= endScanline; y++)
                 for (int x = 0; x < 256; x++)
                 {
@@ -371,10 +358,7 @@ public class NesRunner
                     _screen[screenIndex] = DrawBackgroundPixel(x, y, screenIndex);
                 }
 
-        if (drawSprites)
-            for (int i = 0; i < 64; i++)
-                if (!IsSpriteBehindBackground(i) && GetSpriteY(i) < 240)
-                    drawSprite(i);
+        DrawSprites(i => !IsSpriteBehindBackground(i));
     }
 
     private int BackgroundPatternTableIndex => ((_ppu.PpuCtrl & 0x10) != 0) ? 1 : 0;
@@ -442,37 +426,46 @@ public class NesRunner
         return GetBackgroundPaletteColor(paletteIndex, colorIndex);
     }
 
-    private byte DrawSpritePixel(int spriteIndex, int x, int y, int screenIndex)
+    private void DrawSprite(int spriteIndex, bool isTallSprite, byte startScanline = 0, byte endScanline = 239)
     {
-        var colorIndexIfTransparent = _screen[screenIndex];
-
-        // TODO Move up callstack
-        byte GetSpriteTileIndex(int sprite) => _ppu.Oam[sprite * 4 + 1];
-        byte GetSpritePaletteIndex(int sprite) => (byte)(_ppu.Oam[sprite * 4 + 2] & 0x03);
-        bool IsSpriteFlippedHorizontally(int sprite) => (_ppu.Oam[sprite * 4 + 2] & 0x40) != 0;
-        bool IsSpriteFlippedVertically(int sprite) => (_ppu.Oam[sprite * 4 + 2] & 0x80) != 0;
         byte GetSpritePaletteColor(int paletteIndex, int colorIndex) => _ppu.Palettes[0x10 + paletteIndex * 0x04 + colorIndex];
 
-        var patternIndex = GetSpriteTileIndex(spriteIndex);
+        var spriteY = _ppu.Oam[spriteIndex * 4 + 0] + SpriteYOffset;
+        var tileIndex = _ppu.Oam[spriteIndex * 4 + 1];
+        var attribute = _ppu.Oam[spriteIndex * 4 + 2];
+        var spriteX = _ppu.Oam[spriteIndex * 4 + 3];
 
-        var actualX = IsSpriteFlippedHorizontally(spriteIndex) ? 7 - x : x;
-        var actualY = IsSpriteFlippedVertically(spriteIndex) ? 7 - y : y;
+        var spriteHeight = isTallSprite ? 16 : 8;
+        var isFlippedHorizontally = (attribute & 0x40) != 0;
+        var isFlippedVertically = (attribute & 0x80) != 0;
+        var paletteIndex = _ppu.Oam[spriteIndex * 4 + 2] & 0x03;
+        var tableIndex = isTallSprite ? (tileIndex & 0x01) : SpritePatternTableIndex;
 
-        var colorIndex = GetPatternTableColorIndex(SpritePatternTableIndex, (patternIndex % 16) * 8 + actualX, (patternIndex / 16) * 8 + actualY);
-        if (colorIndex == 0)
-        {
-            return colorIndexIfTransparent;
-        }
+        for (int y = 0; y < spriteHeight; y++)
+            if (spriteY + y >= startScanline && spriteY + y <= endScanline)
+            {
+                var actualY = isFlippedVertically ? spriteHeight - 1 - y : y;
+                var actualPatternIndex = isTallSprite ? (tileIndex & 0xFE) + (actualY / 8) : tileIndex;
 
-        // Sprite 0 Hit detection
-        if (spriteIndex == 0 && colorIndex != 0)
-        {
-            _pixelMask[screenIndex] |= 0x02;
-        }
+                for (int x = 0; x < 8; x++)
+                    if (spriteX + x < 256)
+                    {
+                        var screenIndex = (spriteX + x) + (spriteY + y) * 256;
+                        if (screenIndex < _screen.Length)
+                        {
+                            var actualX = isFlippedHorizontally ? 7 - x : x;
 
-        var paletteIndex = GetSpritePaletteIndex(spriteIndex);
+                            var colorIndex = GetPatternTableColorIndex(tableIndex, (actualPatternIndex % 16) * 8 + actualX, (actualPatternIndex / 16) * 8 + (actualY % 8));
+                            if (colorIndex != 0)
+                            {
+                                // Sprite 0 Hit detection
+                                if (spriteIndex == 0) _pixelMask[screenIndex] |= 0x02;
 
-        return GetSpritePaletteColor(paletteIndex, colorIndex);
+                                _screen[screenIndex] = GetSpritePaletteColor(paletteIndex, colorIndex);
+                            }
+                        }
+                    }
+            }
     }
 
     private byte GetPatternTableColorIndex(int tableIndex, int x, int y)

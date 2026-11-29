@@ -5,6 +5,7 @@
 [X] Auto Save on exit, resume on startup
 [X] Cheat Code DB + Apply
 [X] Pause overlay
+[X] Add support for MMC1 mappers
 [ ] Attract Mode for Recent Games on startup
 [ ] Resume from save using gamepad input recording, ask to hold previous buttons
 [ ] Fix Rewind (Scrolling)
@@ -12,7 +13,7 @@
 [ ] Save File Visualizer (using ROM CHR)
 [ ] Save History (previous save info, git-like history)
 [ ] State Visualizer
-[ ] Add support for MMC1 mappers
+[ ] PPU Viewer
 [ ] Add support for MMC3 mappers
 [ ] Add support for MMC5 mappers
 [ ] Official BD + Scan files
