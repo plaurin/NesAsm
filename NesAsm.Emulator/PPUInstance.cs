@@ -233,7 +233,10 @@ public class PPUInstance
         if (address >= 0x0 && address <= 0x1FFF)
             return _memory.Cart.ReadChrMemory(address);
         else if (address >= 0x2000 && address <= 0x3EFF)
-            return _vram[address];
+        {
+            var mirroredAddress = GetMirrorVRAMAddress(address);
+            return _vram[mirroredAddress];
+        }
         else if (address >= 0x3F00 && address <= 0x3FFF)
         {
             int mirroredAddress = address & 0x1F;
@@ -251,7 +254,10 @@ public class PPUInstance
         if (address <= 0x1FFF)
             _memory.Cart.WriteChrMemory(address, value);
         else if (address >= 0x2000 && address <= 0x3EFF)
-            _vram[address] = value;
+        {
+            var mirroredAddress = GetMirrorVRAMAddress(address);
+            _vram[mirroredAddress] = value;
+        }
         else if (address >= 0x3F00 && address <= 0x3FFF)
         {
             int mirroredAddress = address & 0x1F;
@@ -260,6 +266,22 @@ public class PPUInstance
         }
         else
             throw new InvalidOperationException($"{address:X4} out of range");
+    }
+
+    private ushort GetMirrorVRAMAddress(ushort address)
+    {
+        var nametableOffset = address & 0x0FFF;
+        var tableIndex = nametableOffset / 0x400;
+        var tableOffset = nametableOffset % 0x400;
+
+        return _memory.Cart.Mirroring switch
+        {
+            MirroringMode.Horizontal => (ushort)((tableIndex / 2) * 0x400 + tableOffset + 0x2000),
+            MirroringMode.Vertical => (ushort)((tableIndex % 2) * 0x400 + tableOffset + 0x2000),
+            MirroringMode.SingleScreenA => (ushort)(tableOffset + 0x2000),
+            MirroringMode.SingleScreenB => (ushort)(tableOffset + 0x2400),
+            _ => address
+        };
     }
 
     public void SetSprite0HitAt(ushort scanline, ushort x)
