@@ -19,6 +19,8 @@ public class NesRunner
         _memory.SetCPU(_cpu);
     }
 
+    public PPUInstance PPU => _ppu;
+
     public byte[] GetScreen() => _screen;
 
     public int Frame => _ppu.Frame;
@@ -363,13 +365,11 @@ public class NesRunner
 
     private int BackgroundPatternTableIndex => ((_ppu.PpuCtrl & 0x10) != 0) ? 1 : 0;
     private int SpritePatternTableIndex => ((_ppu.PpuCtrl & 0x08) != 0) ? 1 : 0;
-    private byte ScrollX => _ppu.ScrollX;
-    private byte ScrollY => _ppu.ScrollY;
     private bool VerticalMirroring = true; // Default mirroring mode, can be changed by the game.
 
     private byte DrawBackgroundPixel(int x, int y, int screenIndex)
     {
-        if (x == 24 && y == 16) { } // Debug
+        if (x == 24 && y == 0x90) { } // Debug
         
         var colorIndexIfTransparent = _screen[screenIndex];
 
@@ -380,17 +380,17 @@ public class NesRunner
         byte GetAttributeTable(int tableIndex, int x, int y) => _ppu.GetVram((ushort)(0x23C0 + tableIndex * 0x400 + y * 8 + x));
         byte GetBackgroundPaletteColor(int paletteIndex, int colorIndex) => _ppu.GetVram((ushort)(0x3F00 + paletteIndex * 4 + colorIndex));
 
-        var nametableIndex = _ppu.ScrollXRecord[y].NametableIndex;
-        var (nametableX, nametableY) = GetNametablePosition(x + _ppu.ScrollXRecord[y].ScrollValue, y + ScrollY);
+        var nametableIndex = _ppu.ScrollRecord[y].NametableIndex;
+        var (nametableX, nametableY) = GetNametablePosition(x + _ppu.ScrollRecord[y].ScrollX, y + _ppu.ScrollRecord[y].ScrollY);
         if (nametableX > 31)
         {
-            if (VerticalMirroring) nametableIndex = (byte)((nametableIndex + 1) % 2);
+            nametableIndex = (byte)((nametableIndex + 1) % 2);
             nametableX -= 32;
         }
 
         if (nametableY > 29)
         {
-            if (!VerticalMirroring) nametableIndex = (byte)((nametableIndex + 2) % 4);
+            nametableIndex = (byte)((nametableIndex + 2) % 4);
             nametableY -= 30;
         }
 
@@ -398,7 +398,7 @@ public class NesRunner
 
         if (patternIndex != 0x24) { } // Debug
 
-        var (patternX, patternY) = GetPatternTablePosition(x + _ppu.ScrollXRecord[y].ScrollValue, y + ScrollY);
+        var (patternX, patternY) = GetPatternTablePosition(x + _ppu.ScrollRecord[y].ScrollX, y + _ppu.ScrollRecord[y].ScrollY);
         var colorIndex = GetPatternTableColorIndex(BackgroundPatternTableIndex, (patternIndex % 16) * 8 + patternX, (patternIndex / 16) * 8 + patternY);
 
         if (colorIndex == 0)

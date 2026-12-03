@@ -20,6 +20,11 @@ public class PPUInstance
     private readonly byte[] _oam = new byte[256];
     private readonly byte[] _vram = new byte[0x4000];
 
+    private ushort _v;
+    private ushort _t;
+    private byte _fineX;
+    private bool _w; // Scroll Latch
+
     private byte _ppuCtrl;
     private byte _ppuMask;
     private byte _ppuStatus;
@@ -27,11 +32,11 @@ public class PPUInstance
     private byte _ppuScrollX;
     private byte _ppuScrollY;
 
-    private readonly (int NametableIndex, byte ScrollValue)[] _scrollXRecord = new (int, byte)[256];
+    private readonly (int NametableIndex, byte ScrollXValue, byte ScrollYValue)[] _scrollRecord = new (int, byte, byte)[240];
     private void UpdateScrollPosition()
     {
         var line = _scanline >= 240 ? 0 : _scanline + 1;
-        _scrollXRecord[line] = (_ppuCtrl & 0x03, _ppuScrollX);
+        _scrollRecord[line] = (InternalNametable, InternalScrollX, InternalScrollY);
     }
 
     private ushort _ppuAddr;
@@ -132,8 +137,11 @@ public class PPUInstance
     public byte PpuMask => _ppuMask;
     public byte ScrollX => _ppuScrollX;
     public byte ScrollY => _ppuScrollY;
+    public byte InternalScrollX => (byte)((_t & 0x1F) << 3 | _fineX);
+    public byte InternalScrollY => (byte)((_t & 0x3E0) >> 2 | _t >> 12);
+    public byte InternalNametable => (byte)((_t >> 10) & 0x03);
 
-    public (int NametableIndex, byte ScrollValue)[] ScrollXRecord => _scrollXRecord;
+    public (int NametableIndex, byte ScrollX, byte ScrollY)[] ScrollRecord => _scrollRecord;
 
     public int Scanline => _scanline;
     public int ScanlineCycle => _scanlineCycle;
@@ -177,6 +185,7 @@ public class PPUInstance
         {
             case PPUCTRL:
                 _ppuCtrl = value;
+                _t = (ushort)(_t & 0xF3FF | (value & 0x03) << 10); // Fine Y
                 UpdateScrollPosition();
                 break;
             case PPUMASK:
@@ -196,20 +205,36 @@ public class PPUInstance
                 if (!_scrollLatch)
                 {
                     _ppuScrollX = value;
-                    UpdateScrollPosition();
+                    _fineX = (byte)(value & 0x07);
+                    _t = (ushort)(_t & 0xFFE0 | value >> 3); // Coarse X
                 }
-                else _ppuScrollY = value;
+                else
+                {
+                    _ppuScrollY = value;
+                    _t = (ushort)(_t & 0x8FFF | (value & 0x07) << 12); // Fine Y
+                    _t = (ushort)(_t & 0xFC1F | (value & 0xF8) << 2); // Coarse Y
+                }
+                UpdateScrollPosition();
                 _scrollLatch = !_scrollLatch;
                 break;
             case PPUADDR:
-                _ppuAddr = _addrLatch ? (ushort)((_ppuAddr & 0xFF00) | value) : (ushort)((_ppuAddr & 0x00FF) | (ushort)(value << 8));
+                if (_addrLatch)
+                {
+                    _t = (ushort)(_t & 0xFF00 | value);
+                    _v = _t;
+                }
+                else
+                    _t = (ushort)(_t & 0x00FF | value << 8);
+
+                UpdateScrollPosition();
+                _ppuAddr = _t;
                 _addrLatch = !_addrLatch;
-                //UpdateScrollPosition();
                 break;
             case PPUDATA:
                 _ppuData = value;
                 WriteVRAM(_ppuAddr, _ppuData);
                 _ppuAddr += ((_ppuCtrl & 0x04) != 0) ? (ushort)32 : (ushort)1;
+                _v = _ppuAddr;
                 break;
             default:
                 throw new NotImplementedException($"PPU Register write not implemented for address {address:X4}");
@@ -307,10 +332,10 @@ public class PPUInstance
                     _scanlineCycle = 0;
                     _scanline++;
 
-                    if (_scanline < 240)
-                        _scrollXRecord[_scanline + 1] = _scrollXRecord[_scanline];
-                    else if (_scanline == 240)
-                        _scrollXRecord[0] = _scrollXRecord[_scanline];
+                    if (_scanline < 239)
+                        _scrollRecord[_scanline + 1] = _scrollRecord[_scanline];
+                    else if (_scanline == 239)
+                        _scrollRecord[0] = _scrollRecord[_scanline];
 
                     if (_scanline == TotalScanlines)
                     {
@@ -328,6 +353,8 @@ public class PPUInstance
                         NmiRequested = true;
                     }
                 }
+
+                if (_scanline == 261) _v = _t;
 
                 if (_sprite0Scanline.HasValue && _sprite0ScanlineCycle.HasValue &&_scanline == _sprite0Scanline.Value && _scanlineCycle >= _sprite0ScanlineCycle.Value)
                 {

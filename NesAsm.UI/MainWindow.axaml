@@ -26,6 +26,12 @@
                 <Border Name="PauseOverlay" Background="#80888888" IsVisible="False">
                     <TextBlock Text="Pause" FontSize="48" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
+                <Border Name="DebugOverlay">
+                    <Canvas>
+                        <TextBlock Name="DebugText" Text="Test" Canvas.Left="100" Canvas.Top="0" FontSize="24" Foreground="Orange" />
+                        <TextBlock Name="DebugText2" Text="Test" Canvas.Left="100" Canvas.Top="20" FontSize="24" Foreground="Orange" />
+                    </Canvas>
+                </Border>
                 <Canvas Width="768" Height="720">
                     <TextBlock Name="SavedStateOverlay" Canvas.Left="20" Canvas.Top="20" Text="Saved state" FontSize="18" Foreground="White" IsVisible="False" />
                 </Canvas>
