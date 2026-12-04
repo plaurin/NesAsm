@@ -334,8 +334,6 @@ public class PPUInstance
 
                     if (_scanline < 239)
                         _scrollRecord[_scanline + 1] = _scrollRecord[_scanline];
-                    else if (_scanline == 239)
-                        _scrollRecord[0] = _scrollRecord[_scanline];
 
                     if (_scanline == TotalScanlines)
                     {
