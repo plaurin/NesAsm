@@ -33,10 +33,17 @@ public class PPUInstance
     private byte _ppuScrollY;
 
     private readonly (int NametableIndex, byte ScrollXValue, byte ScrollYValue)[] _scrollRecord = new (int, byte, byte)[240];
-    private void UpdateScrollPosition()
+    private void UpdateScrollPosition(bool isAddr = false)
     {
-        var line = _scanline >= 240 ? 0 : _scanline + 1;
-        _scrollRecord[line] = (InternalNametable, InternalScrollX, InternalScrollY);
+        //if (isAddr && _scanline < 239)
+        //{
+        //    _scrollRecord[_scanline + 1] = (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline));
+        //}
+        //else
+        {
+            var line = _scanline >= 240 ? 0 : _scanline + 1;
+            _scrollRecord[line] = (InternalNametable, InternalScrollX, InternalScrollY);
+        }
     }
 
     private ushort _ppuAddr;
@@ -226,7 +233,7 @@ public class PPUInstance
                 else
                     _t = (ushort)(_t & 0x00FF | value << 8);
 
-                UpdateScrollPosition();
+                UpdateScrollPosition(isAddr: true);
                 _ppuAddr = _t;
                 _addrLatch = !_addrLatch;
                 break;
@@ -311,7 +318,8 @@ public class PPUInstance
 
     public void SetSprite0HitAt(ushort scanline, ushort x)
     {
-        _sprite0Scanline = scanline;
+        if (_sprite0Scanline != null) return;
+        _sprite0Scanline = (byte)(scanline - 1);
         _sprite0ScanlineCycle = (ushort)(x * 3);
     }
 
@@ -344,6 +352,8 @@ public class PPUInstance
 
                 if (_scanline == 241 && _scanlineCycle == 0)
                 {
+                    _sprite0Scanline = null;
+
                     VBlankStart = true;
                     _ppuStatus |= 0x80;
                     if ((_ppuCtrl & 0x80) != 0)
