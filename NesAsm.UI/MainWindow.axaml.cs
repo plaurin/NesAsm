@@ -39,10 +39,11 @@ public partial class MainWindow : Window
     private TimeSpan _lastWatch;
     private int _startFrame;
     private int _fps;
+    private int _targetFps = 60;
 
     private NesRunner? _runner;
 
-    const double FrameSpan = 1000 / 60;
+    private double FrameSpan => 1000 / _targetFps;
 
     private CancellationTokenSource _cancellationTokenSource = new();
 
@@ -146,12 +147,26 @@ public partial class MainWindow : Window
         {
             AddRomInMenu(path, Mapper1RomsMenuItem);
         }
+
+        // Speed
+        AddSpeedInMenu(60, Speed);
+        AddSpeedInMenu(30, Speed);
+        AddSpeedInMenu(15, Speed);
+        AddSpeedInMenu(6, Speed);
     }
 
     private void AddRomInMenu(string romPath, MenuItem menu)
     {
         var menuItem = new MenuItem { Header = Path.GetFileName(romPath) };
         menuItem.Click += (s, e) => RunGame(romPath);
+
+        menu.Items.Add(menuItem);
+    }
+
+    private void AddSpeedInMenu(int fps, MenuItem menu)
+    {
+        var menuItem = new MenuItem { Header = $"{fps} FPS" };
+        menuItem.Click += (s, e) => { _targetFps = fps; };
 
         menu.Items.Add(menuItem);
     }
