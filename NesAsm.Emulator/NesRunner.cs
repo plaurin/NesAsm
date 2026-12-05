@@ -353,26 +353,16 @@ public class NesRunner
         DrawSprites(IsSpriteBehindBackground);
 
         if (shouldDrawBackground)
-            for (int y = startScanline; y <= endScanline; y++)
-                for (int x = 0; x < 256; x++)
-                {
-                    var screenIndex = x + y * 256;
-                    _screen[screenIndex] = DrawBackgroundPixel(x, y, screenIndex);
-                }
+            DrawBackgroundPixels(startScanline, endScanline);
 
         DrawSprites(i => !IsSpriteBehindBackground(i));
     }
 
     private int BackgroundPatternTableIndex => ((_ppu.PpuCtrl & 0x10) != 0) ? 1 : 0;
     private int SpritePatternTableIndex => ((_ppu.PpuCtrl & 0x08) != 0) ? 1 : 0;
-    private bool VerticalMirroring = true; // Default mirroring mode, can be changed by the game.
 
-    private byte DrawBackgroundPixel(int x, int y, int screenIndex)
+    private void DrawBackgroundPixels2(byte startScanline, byte endScanline)
     {
-        if (x == 24 && y == 0x90) { } // Debug
-        
-        var colorIndexIfTransparent = _screen[screenIndex];
-
         (int nametableX, int nametableY) GetNametablePosition(int screenX, int screenY) => (screenX / 8, screenY / 8);
         (int patternX, int patternY) GetPatternTablePosition(int screenX, int screenY) => (screenX % 8, screenY % 8);
         (int attributeX, int attributeY) GetAttributeTablePosition(int nametableX, int nametableY) => (nametableX / 4, nametableY / 4);
@@ -380,50 +370,115 @@ public class NesRunner
         byte GetAttributeTable(int tableIndex, int x, int y) => _ppu.GetVram((ushort)(0x23C0 + tableIndex * 0x400 + y * 8 + x));
         byte GetBackgroundPaletteColor(int paletteIndex, int colorIndex) => _ppu.GetVram((ushort)(0x3F00 + paletteIndex * 4 + colorIndex));
 
-        var nametableIndex = _ppu.ScrollRecord[y].NametableIndex;
-        var (nametableX, nametableY) = GetNametablePosition(x + _ppu.ScrollRecord[y].ScrollX, y + _ppu.ScrollRecord[y].ScrollY);
-        if (nametableX > 31)
+        var screenIndex = 0;
+        byte screenX = 0;
+        byte screenY = 0;
+
+        byte actualX = _ppu.ScrollRecord[0].ScrollX;
+        byte actualY = _ppu.ScrollRecord[0].ScrollY;
+        var nametableIndex = _ppu.ScrollRecord[0].NametableIndex;
+        var (nametableX, nametableY) = GetNametablePosition(actualX, actualY);
+
+        while (screenY < 240)
         {
-            nametableIndex = (byte)((nametableIndex + 1) % 2);
-            nametableX -= 32;
+            // On increment nametableX and Y
+            if (nametableX > 31)
+            {
+                nametableIndex = (byte)((nametableIndex + 1) % 2);
+                nametableX -= 32;
+            }
+
+            if (nametableY > 29)
+            {
+                nametableIndex = (byte)((nametableIndex + 2) % 4);
+                nametableY -= 30;
+            }
+
+            // Once per nametable XY
+            var patternIndex = GetPatternIndex(nametableIndex, nametableX, nametableY);
+
+            // First then increment X auto, Y auto and overflow increment patternIndex
+            var (subX, subY) = GetPatternTablePosition(actualX, actualY);
+            var colorIndex = GetPatternTableColorIndex(BackgroundPatternTableIndex, (patternIndex % 16) * 8 + subX, (patternIndex / 16) * 8 + subY);
+
+            if (colorIndex != 0)
+            {
+                //var screenIndex = x + y * 256;
+
+                // Sprite 0 hit detection
+                _pixelMask[screenIndex] |= 0x01;
+
+                var (attributeX, attributeY) = GetAttributeTablePosition(nametableX, nametableY);
+                var attributeValue = GetAttributeTable(nametableIndex, attributeX, attributeY);
+                if (attributeValue != 0) { } // Debug
+                var bitIndex = (nametableX % 2) * 0x04 + (nametableY % 2) * 0x10 + 1;
+                var bitIndex2 = (0x03 << ((nametableX / 2 % 2) * 2 + (nametableY / 2 % 2) * 4));
+                var bitIndex3 = (nametableX / 2 % 2) * 2 + (nametableY / 2 % 2) * 4;
+                var bit0 = attributeValue & bitIndex;
+                var bit1 = attributeValue & (bitIndex << 1);
+                var r = attributeValue >> bitIndex3 & 0x03;
+                var paletteIndex = r;
+
+                _screen[screenIndex] = GetBackgroundPaletteColor(paletteIndex, colorIndex);
+            }
+
+            screenIndex++;
         }
+    }
 
-        if (nametableY > 29)
-        {
-            nametableIndex = (byte)((nametableIndex + 2) % 4);
-            nametableY -= 30;
-        }
+    private void DrawBackgroundPixels(byte startScanline, byte endScanline)
+    {
+        (int nametableX, int nametableY) GetNametablePosition(int screenX, int screenY) => (screenX / 8, screenY / 8);
+        (int patternX, int patternY) GetPatternTablePosition(int screenX, int screenY) => (screenX % 8, screenY % 8);
+        (int attributeX, int attributeY) GetAttributeTablePosition(int nametableX, int nametableY) => (nametableX / 4, nametableY / 4);
+        byte GetPatternIndex(int nametableIndex, int nametableX, int nametableY) => _ppu.GetVram((ushort)(0x2000 + nametableIndex * 0x400 + nametableY * 32 + nametableX));
+        byte GetAttributeTable(int tableIndex, int x, int y) => _ppu.GetVram((ushort)(0x23C0 + tableIndex * 0x400 + y * 8 + x));
+        byte GetBackgroundPaletteColor(int paletteIndex, int colorIndex) => _ppu.GetVram((ushort)(0x3F00 + paletteIndex * 4 + colorIndex));
 
-        var patternIndex = GetPatternIndex(nametableIndex, nametableX, nametableY);
+        for (int y = startScanline; y <= endScanline; y++)
+            for (int x = 0; x < 256; x++)
+            {
+                if (x == 24 && y == 0x90) { } // Debug
 
-        if (patternIndex != 0x24) { } // Debug
+                var nametableIndex = _ppu.ScrollRecord[y].NametableIndex;
+                var (nametableX, nametableY) = GetNametablePosition(x + _ppu.ScrollRecord[y].ScrollX, y + _ppu.ScrollRecord[y].ScrollY);
+                if (nametableX > 31)
+                {
+                    nametableIndex = (byte)((nametableIndex + 1) % 2);
+                    nametableX -= 32;
+                }
 
-        var (patternX, patternY) = GetPatternTablePosition(x + _ppu.ScrollRecord[y].ScrollX, y + _ppu.ScrollRecord[y].ScrollY);
-        var colorIndex = GetPatternTableColorIndex(BackgroundPatternTableIndex, (patternIndex % 16) * 8 + patternX, (patternIndex / 16) * 8 + patternY);
+                if (nametableY > 29)
+                {
+                    nametableIndex = (byte)((nametableIndex + 2) % 4);
+                    nametableY -= 30;
+                }
 
-        if (colorIndex == 0)
-        {
-            return colorIndexIfTransparent;
-        }
+                var patternIndex = GetPatternIndex(nametableIndex, nametableX, nametableY);
+                var (patternX, patternY) = GetPatternTablePosition(x + _ppu.ScrollRecord[y].ScrollX, y + _ppu.ScrollRecord[y].ScrollY);
+                var colorIndex = GetPatternTableColorIndex(BackgroundPatternTableIndex, (patternIndex % 16) * 8 + patternX, (patternIndex / 16) * 8 + patternY);
 
-        // Sprite 0 hit detection
-        if (colorIndex != 0)
-        {
-            _pixelMask[screenIndex] |= 0x01;
-        }
+                if (colorIndex != 0)
+                {
+                    var screenIndex = x + y * 256;
 
-        var (attributeX, attributeY) = GetAttributeTablePosition(nametableX, nametableY);
-        var attributeValue = GetAttributeTable(nametableIndex, attributeX, attributeY);
-        if (attributeValue != 0) { } // Debug
-        var bitIndex = (nametableX % 2) * 0x04 + (nametableY % 2) * 0x10 + 1;
-        var bitIndex2 = (0x03 << ((nametableX / 2 % 2) * 2 + (nametableY / 2 % 2) * 4));
-        var bitIndex3 = (nametableX / 2 % 2) * 2 + (nametableY / 2 % 2) * 4;
-        var bit0 = attributeValue & bitIndex;
-        var bit1 = attributeValue & (bitIndex << 1);
-        var r = attributeValue >> bitIndex3 & 0x03;
-        var paletteIndex = r;
+                    // Sprite 0 hit detection
+                    _pixelMask[screenIndex] |= 0x01;
 
-        return GetBackgroundPaletteColor(paletteIndex, colorIndex);
+                    var (attributeX, attributeY) = GetAttributeTablePosition(nametableX, nametableY);
+                    var attributeValue = GetAttributeTable(nametableIndex, attributeX, attributeY);
+                    if (attributeValue != 0) { } // Debug
+                    var bitIndex = (nametableX % 2) * 0x04 + (nametableY % 2) * 0x10 + 1;
+                    var bitIndex2 = (0x03 << ((nametableX / 2 % 2) * 2 + (nametableY / 2 % 2) * 4));
+                    var bitIndex3 = (nametableX / 2 % 2) * 2 + (nametableY / 2 % 2) * 4;
+                    var bit0 = attributeValue & bitIndex;
+                    var bit1 = attributeValue & (bitIndex << 1);
+                    var r = attributeValue >> bitIndex3 & 0x03;
+                    var paletteIndex = r;
+
+                    _screen[screenIndex] = GetBackgroundPaletteColor(paletteIndex, colorIndex);
+                }
+            }
     }
 
     private void DrawSprite(int spriteIndex, bool isTallSprite, byte startScanline = 0, byte endScanline = 239)
