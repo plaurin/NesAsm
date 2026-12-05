@@ -6,10 +6,11 @@
 [X] Cheat Code DB + Apply
 [X] Pause overlay
 [X] Add support for MMC1 mappers
+[X] Fix Sprite 0 Scrolling glitch
+[?] Implement Vertical Scrolling
 [ ] Attract Mode for Recent Games on startup
 [ ] Resume from save using gamepad input recording, ask to hold previous buttons
 [ ] Fix Rewind (Scrolling)
-[ ] Fix Sprite 0 Scrolling glitch
 [ ] Save File Visualizer (using ROM CHR)
 [ ] Save History (previous save info, git-like history)
 [ ] State Visualizer
@@ -21,7 +22,6 @@
 [ ] Retro Achievement integration
 [ ] Load Menu to Load Screen
 [ ] Cheat Menu to Cheat Screen
-[ ] Implement Vertical Scrolling
 [ ] Implement Player 2
 [ ] Implement Audio
 [ ] Speed running features (e.g. timer, split, etc.)

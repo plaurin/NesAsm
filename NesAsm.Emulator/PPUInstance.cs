@@ -17,6 +17,9 @@ public class PPUInstance
     public const ushort PPUDATA = 0x2007;
 
     private readonly NesMemory _memory;
+
+    public PPURenderer Renderer { get; init; }
+
     private readonly byte[] _oam = new byte[256];
     private readonly byte[] _vram = new byte[0x4000];
 
@@ -60,6 +63,8 @@ public class PPUInstance
     public PPUInstance(NesMemory memory)
     {
         _memory = memory;
+        
+        Renderer = new PPURenderer(this);
     }
 
     public byte[] GetSaveState()
@@ -274,6 +279,16 @@ public class PPUInstance
             int mirroredAddress = address & 0x1F;
             if ((mirroredAddress & 0x03) == 0x00) mirroredAddress = 0x00;
             return _vram[0x3F00 | mirroredAddress];
+        }
+        else
+            throw new InvalidOperationException($"{address:X4} out of range");
+    }
+
+    public byte GetVramNametable(ushort address)
+    {
+        if (address >= 0x2000 && address <= 0x3EFF)
+        {
+            return _vram[address];
         }
         else
             throw new InvalidOperationException($"{address:X4} out of range");

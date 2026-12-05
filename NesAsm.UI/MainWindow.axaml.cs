@@ -9,6 +9,7 @@ using NesAsm.Example.BoxingRPG;
 using NesAsm.Example.FPS;
 using NesAsm.Example.JumpMan;
 using NesAsm.Example.PPUExamples;
+using NesAsm.UI.Windows;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
@@ -46,6 +47,8 @@ public partial class MainWindow : Window
     private double FrameSpan => 1000 / _targetFps;
 
     private CancellationTokenSource _cancellationTokenSource = new();
+
+    private PPUWindow? _ppuWindow;
 
     public MainWindow()
     {
@@ -153,20 +156,37 @@ public partial class MainWindow : Window
         AddSpeedInMenu(30, Speed);
         AddSpeedInMenu(15, Speed);
         AddSpeedInMenu(6, Speed);
+
+        // Debug
+        DebugPPUMenuItem.Click += (s, e) =>
+        { 
+            if (_ppuWindow == null)
+            {
+                _ppuWindow = new PPUWindow();
+                _ppuWindow.Closing += (sender, e) => { _ppuWindow.Hide(); e.Cancel = true; };
+
+                if (_runner != null)
+                    _ppuWindow.SetRunner(_runner);
+            }
+
+            _ppuWindow.Show();
+        };
     }
 
     private void AddRomInMenu(string romPath, MenuItem menu)
     {
-        var menuItem = new MenuItem { Header = Path.GetFileName(romPath) };
-        menuItem.Click += (s, e) => RunGame(romPath);
-
-        menu.Items.Add(menuItem);
+        AddItemInMenu(menu, Path.GetFileName(romPath), () => { RunGame(romPath); });
     }
 
     private void AddSpeedInMenu(int fps, MenuItem menu)
     {
-        var menuItem = new MenuItem { Header = $"{fps} FPS" };
-        menuItem.Click += (s, e) => { _targetFps = fps; };
+        AddItemInMenu(menu, $"{fps} FPS", () => { _targetFps = fps; });
+    }
+
+    private static void AddItemInMenu(MenuItem menu, string header, Action action)
+    {
+        var menuItem = new MenuItem { Header = header };
+        menuItem.Click += (s, e) => { action(); };
 
         menu.Items.Add(menuItem);
     }
@@ -279,6 +299,9 @@ public partial class MainWindow : Window
 
         InitRenderTarget(_runner.GetScreen());
         Task.Run(() => _runner.RunGame(cancellationToken, draw: Draw), cancellationToken).ConfigureAwait(false);
+
+        // Debug Windows
+        _ppuWindow?.SetRunner(_runner);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -449,6 +472,8 @@ public partial class MainWindow : Window
 
         Dispatcher.UIThread.Post(() => DrawLoop());
         _canDraw = false;
+
+        _ppuWindow?.UpdateFrame();
 
         var frameTime = _watch.Elapsed - _lastWatch;
         if (frameTime.TotalMilliseconds < FrameSpan) Task.Delay((int)(FrameSpan - frameTime.TotalMilliseconds)).Wait();

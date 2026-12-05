@@ -21,6 +21,9 @@
             <MenuItem Header="_Database">
                 <MenuItem Name="CheatsMenuItem" Header="_Cheats" />
             </MenuItem>
+            <MenuItem Header="Debug">
+                <MenuItem Name="DebugPPUMenuItem" Header="PPU" />
+            </MenuItem>
         </Menu>
         <StackPanel>
             <Label Name="FrameCounter" />
