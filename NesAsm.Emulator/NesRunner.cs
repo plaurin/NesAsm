@@ -20,6 +20,7 @@ public class NesRunner
     }
 
     public PPUInstance PPU => _ppu;
+    public Cart Cart => _cart;
 
     public byte[] GetScreen() => _screen;
 

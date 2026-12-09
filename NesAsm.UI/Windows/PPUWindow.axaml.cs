@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -14,6 +16,9 @@ public partial class PPUWindow : Window
     private NesRunner? _runner;
 
     private readonly SKBitmap _bitmap;
+    private readonly SKCanvas _canvas;
+    private readonly SKPaint _attributeGridPaint;
+    private readonly SKPaint _tileGridPaint;
     private readonly WriteableBitmap _writeableBitmap1;
     private readonly WriteableBitmap _writeableBitmap2;
     private readonly WriteableBitmap _writeableBitmap3;
@@ -33,7 +38,27 @@ public partial class PPUWindow : Window
         Nametable2.Source = _writeableBitmap2;
         Nametable3.Source = _writeableBitmap3;
 
+        Nametable0.PointerMoved += OnImagePointerMoved;
+        Nametable1.PointerMoved += OnImagePointerMoved;
+        Nametable2.PointerMoved += OnImagePointerMoved;
+        Nametable3.PointerMoved += OnImagePointerMoved;
+
         _bitmap = new SKBitmap(256, 240);
+        _canvas = new SKCanvas(_bitmap);
+
+        _attributeGridPaint = new SKPaint
+        {
+            Color = SKColors.DeepSkyBlue.WithAlpha(128),
+            StrokeWidth = 1,
+        };
+
+        _tileGridPaint = new SKPaint
+        {
+            Color = SKColors.DarkRed.WithAlpha(128),
+            StrokeWidth = 1,
+            StrokeCap = SKStrokeCap.Square,
+            PathEffect = SKPathEffect.CreateDash([0, 2], 0)
+        };
 
         Refresh.Click += (s, e) => { RenderNametables(); };
 
@@ -52,6 +77,58 @@ public partial class PPUWindow : Window
             Dispatcher.UIThread.Post(RenderNametables);
     }
 
+    private void OnImagePointerMoved(object? sender, PointerEventArgs e)
+    {
+        var image = sender as Image;
+        if (image != null && _runner != null)
+        {
+            var position = e.GetPosition(image);
+
+            var nametable = image.Name![^1];
+            var nametableIndex = int.Parse(nametable.ToString());
+            var patternX = (int)(position.X / 8);
+            var patternY = (int)(position.Y / 8);
+
+            NametableSelection.Stroke = Brushes.White;
+            Canvas.SetLeft(NametableSelection, (nametableIndex % 2) * 256 + patternX * 8);
+            Canvas.SetTop(NametableSelection, (nametableIndex / 2) * 240 + patternY * 8);
+
+            var ppuAddress = 0x2000 + nametableIndex * 0x400 + patternX + patternY * 0x20;
+
+            PPUAddrText.Text = $"{ppuAddress:X4}";
+            NametableIndexText.Text = nametableIndex.ToString();
+            NametablePositionText.Text = $"{patternX}, {patternY}";
+
+            var tileIndex = _runner.PPU.GetVram((ushort)ppuAddress);
+
+            TileIndexText.Text = $"{tileIndex:X2}";
+            TileAddrText.Text = $"{0x1000 + tileIndex * 0x10:X2}";
+
+            var attributeAddress = 0x23C0 + nametableIndex * 0x400 + patternX / 4 + patternY / 4 * 0x08;
+            var attributeData = _runner.PPU.GetVram((ushort)attributeAddress);
+
+            AttrAddrText.Text = $"{attributeAddress:X4}";
+            AttrDataText.Text = $"{attributeData:X2}";
+
+            var paletteIndex = attributeData;
+            if (patternY % 2 == 1) paletteIndex = (byte)(paletteIndex >> 4);
+            if (patternX % 2 == 1) paletteIndex = (byte)(paletteIndex >> 2);
+            paletteIndex = (byte)(paletteIndex & 0x03);
+
+            PaletteIndexText.Text = paletteIndex.ToString();
+            PaletteAddrText.Text = $"{0x3F00 + paletteIndex * 4:X4}";
+
+            MirroringText.Text = _runner.Cart.Mirroring switch
+            {
+                MirroringMode.SingleScreenA => "Mirroring : Single Screen A",
+                MirroringMode.SingleScreenB => "Mirroring : Single Screen B",
+                MirroringMode.Vertical => "Mirroring : Vertical",
+                MirroringMode.Horizontal => "Mirroring : Horizontal",
+                _ => throw new NotImplementedException(),
+            };
+        }
+    }
+
     private void InitMenu()
     {
     }
@@ -66,6 +143,9 @@ public partial class PPUWindow : Window
         Render(buffers[3], _writeableBitmap3);
 
         Nametable0.InvalidateVisual();
+        Nametable1.InvalidateVisual();
+        Nametable2.InvalidateVisual();
+        Nametable3.InvalidateVisual();
     }
 
     private void Render(byte[] buffer, WriteableBitmap writeableBitmap)
@@ -85,14 +165,36 @@ public partial class PPUWindow : Window
                 }
         }
 
-        using (var frameBuffer = writeableBitmap.Lock())
+        if (ShowTileGridCheck.IsChecked.GetValueOrDefault())
+            RenderTileGrid();
+
+        if (ShowAttributeGridCheck.IsChecked.GetValueOrDefault())
+            RenderAttributeGrid();
+
+        using var frameBuffer = writeableBitmap.Lock();
+        unsafe
         {
-            unsafe
-            {
-                void* dataStart = (void*)frameBuffer.Address;
-                Span<byte> copyBuffer = new(dataStart, 256 * 240 * 4 * 4); // assume each pixel is 1 byte in size and my image has 4 channels
-                _bitmap.GetPixelSpan().CopyTo(copyBuffer);
-            }
+            void* dataStart = (void*)frameBuffer.Address;
+            Span<byte> copyBuffer = new(dataStart, 256 * 240 * 4 * 4); // assume each pixel is 1 byte in size and my image has 4 channels
+            _bitmap.GetPixelSpan().CopyTo(copyBuffer);
         }
+    }
+
+    private void RenderTileGrid()
+    {
+        for (var x = 7; x < 256; x += 8)
+            _canvas.DrawLine(x, 0, x, 239, _tileGridPaint);
+
+        for (var y = 7; y < 240; y += 8)
+            _canvas.DrawLine(0, y, 255, y, _tileGridPaint);
+    }
+
+    private void RenderAttributeGrid()
+    {
+        for (var x = 15; x < 256; x += 16)
+            _canvas.DrawLine(x, 0, x, 239, _attributeGridPaint);
+
+        for (var y = 15; y < 240; y += 16)
+            _canvas.DrawLine(0, y, 255, y, _attributeGridPaint);
     }
 }

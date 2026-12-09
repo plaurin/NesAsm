@@ -3,7 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:NesAsm.UI"
-        mc:Ignorable="d" d:DesignWidth="256" d:DesignHeight="340"
+        mc:Ignorable="d"
         SizeToContent="WidthAndHeight" CanResize="False"
         x:Class="NesAsm.UI.Windows.PPUWindow"
         Title="PPU">
@@ -16,16 +16,21 @@
         <TabControl>
             <TabItem Header="Nametables">
                 <StackPanel Orientation="Horizontal">
-                    <StackPanel>
-                        <Image Name="Nametable0" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
-                        <Image Name="Nametable1" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
-                    </StackPanel>
-                    <StackPanel>
-                        <Image Name="Nametable2" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
-                        <Image Name="Nametable3" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
-                    </StackPanel>
-                    <StackPanel>
-                        <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                    <Canvas Name="NametableCanvas" Width="512" Height="480">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel>
+                                <Image Name="Nametable0" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
+                                <Image Name="Nametable2" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
+                            </StackPanel>
+                            <StackPanel>
+                                <Image Name="Nametable1" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
+                                <Image Name="Nametable3" Width="256" Height="240" RenderOptions.BitmapInterpolationMode="None" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Rectangle Name="NametableSelection" Width="8" Height="8" Stroke="White" StrokeThickness="1" />
+                    </Canvas>
+                    <StackPanel Width="200">
+                        <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                             <TextBlock Text="PPU Addr" Grid.Row="0" Grid.Column="0" />
                             <TextBlock Text="Nametable" Grid.Row="1" Grid.Column="0" />
                             <TextBlock Text="Location" Grid.Row="2" Grid.Column="0" />
@@ -36,16 +41,20 @@
                             <TextBlock Text="Palette Index" Grid.Row="7" Grid.Column="0" />
                             <TextBlock Text="Palette Addr" Grid.Row="8" Grid.Column="0" />
 
-                            <TextBlock Text="22E0" Grid.Row="0" Grid.Column="1" />
-                            <TextBlock Text="0" Grid.Row="1" Grid.Column="1" />
-                            <TextBlock Text="0, 23" Grid.Row="2" Grid.Column="1" />
-                            <TextBlock Text="D9" Grid.Row="3" Grid.Column="1" />
-                            <TextBlock Text="1D90" Grid.Row="4" Grid.Column="1" />
-                            <TextBlock Text="AA" Grid.Row="5" Grid.Column="1" />
-                            <TextBlock Text="23E8" Grid.Row="6" Grid.Column="1" />
-                            <TextBlock Text="2" Grid.Row="7" Grid.Column="1" />
-                            <TextBlock Text="3F08" Grid.Row="8" Grid.Column="1" />
+                            <TextBlock Name="PPUAddrText" Text="22E0" Grid.Row="0" Grid.Column="1" />
+                            <TextBlock Name="NametableIndexText" Text="0" Grid.Row="1" Grid.Column="1" />
+                            <TextBlock Name="NametablePositionText" Text="0, 23" Grid.Row="2" Grid.Column="1" />
+                            <TextBlock Name="TileIndexText" Text="D9" Grid.Row="3" Grid.Column="1" />
+                            <TextBlock Name="TileAddrText" Text="1D90" Grid.Row="4" Grid.Column="1" />
+                            <TextBlock Name="AttrDataText" Text="AA" Grid.Row="5" Grid.Column="1" />
+                            <TextBlock Name="AttrAddrText" Text="23E8" Grid.Row="6" Grid.Column="1" />
+                            <TextBlock Name="PaletteIndexText" Text="2" Grid.Row="7" Grid.Column="1" />
+                            <TextBlock Name="PaletteAddrText" Text="3F08" Grid.Row="8" Grid.Column="1" />
                         </Grid>
+
+                        <TextBlock Name="MirroringText" Text="Horizontal mirroring" />
+                        <CheckBox Name="ShowAttributeGridCheck">Show Attribute Grid</CheckBox>
+                        <CheckBox Name="ShowTileGridCheck">Show Tile Grid</CheckBox>
                     </StackPanel>
                 </StackPanel>
             </TabItem>

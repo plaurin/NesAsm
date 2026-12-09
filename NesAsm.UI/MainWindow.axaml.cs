@@ -90,6 +90,8 @@ public partial class MainWindow : Window
         _savedStateTimer.Interval = TimeSpan.FromSeconds(2);
         _savedStateTimer.Tick += SavedStateTimer_Tick;
 
+        ShowPPUDebugWindow();
+
         var cancellationToken = _cancellationTokenSource.Token;
 
         //RunGame("Jump Man");
@@ -158,19 +160,7 @@ public partial class MainWindow : Window
         AddSpeedInMenu(6, Speed);
 
         // Debug
-        DebugPPUMenuItem.Click += (s, e) =>
-        { 
-            if (_ppuWindow == null)
-            {
-                _ppuWindow = new PPUWindow();
-                _ppuWindow.Closing += (sender, e) => { _ppuWindow.Hide(); e.Cancel = true; };
-
-                if (_runner != null)
-                    _ppuWindow.SetRunner(_runner);
-            }
-
-            _ppuWindow.Show();
-        };
+        DebugPPUMenuItem.Click += (s, e) => ShowPPUDebugWindow();
     }
 
     private void AddRomInMenu(string romPath, MenuItem menu)
@@ -189,6 +179,21 @@ public partial class MainWindow : Window
         menuItem.Click += (s, e) => { action(); };
 
         menu.Items.Add(menuItem);
+    }
+
+    private void ShowPPUDebugWindow()
+    {
+        if (_ppuWindow == null)
+        {
+            _ppuWindow = new PPUWindow();
+            _ppuWindow.Position = new PixelPoint(1000, 100);
+            _ppuWindow.Closing += (sender, e) => { _ppuWindow.Hide(); e.Cancel = true; };
+
+            if (_runner != null)
+                _ppuWindow.SetRunner(_runner);
+        }
+
+        _ppuWindow.Show();
     }
 
     private void InitRenderTarget(byte[] target)
