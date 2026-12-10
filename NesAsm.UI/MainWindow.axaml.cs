@@ -562,7 +562,7 @@ public partial class MainWindow : Window
         if (FrameCounter.Content == null || (string)FrameCounter.Content != title)
             FrameCounter.Content = title;
 
-        DebugText.Text = $"{_runner.PPU.InternalScrollX} x {_runner.PPU.InternalScrollY}";
+        DebugText.Text = $"0x{_runner.PPU.InternalScrollX:X2} x 0x{_runner.PPU.InternalScrollY:X2}";
         DebugText2.Text = $"{_runner.PPU.ScrollRecord[75].ScrollX} x {_runner.PPU.ScrollRecord[75].ScrollY}";
 
         if (DateTimeOffset.Now.Second != _startTime.Second)

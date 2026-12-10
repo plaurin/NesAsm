@@ -29,8 +29,8 @@ public class PPURenderer
         (int nametableX, int nametableY) GetNametablePosition(int screenX, int screenY) => (screenX / 8, screenY / 8);
         (int patternX, int patternY) GetPatternTablePosition(int screenX, int screenY) => (screenX % 8, screenY % 8);
         (int attributeX, int attributeY) GetAttributeTablePosition(int nametableX, int nametableY) => (nametableX / 4, nametableY / 4);
-        byte GetPatternIndex(int nametableIndex, int nametableX, int nametableY) => _ppu.GetVramNametable((ushort)(0x2000 + nametableIndex * 0x400 + nametableY * 32 + nametableX));
-        byte GetAttributeTable(int tableIndex, int x, int y) => _ppu.GetVramNametable((ushort)(0x23C0 + tableIndex * 0x400 + y * 8 + x));
+        byte GetPatternIndex(int nametableIndex, int nametableX, int nametableY) => _ppu.GetVram((ushort)(0x2000 + nametableIndex * 0x400 + nametableY * 32 + nametableX));
+        byte GetAttributeTable(int tableIndex, int x, int y) => _ppu.GetVram((ushort)(0x23C0 + tableIndex * 0x400 + y * 8 + x));
         byte GetBackgroundPaletteColor(int paletteIndex, int colorIndex) => _ppu.GetVram((ushort)(0x3F00 + paletteIndex * 4 + colorIndex));
 
         for (int y = 0; y < 240; y++)

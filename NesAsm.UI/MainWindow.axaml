@@ -34,8 +34,8 @@
                 </Border>
                 <Border Name="DebugOverlay">
                     <Canvas>
-                        <TextBlock Name="DebugText" Text="Test" Canvas.Left="100" Canvas.Top="0" FontSize="24" Foreground="Orange" />
-                        <TextBlock Name="DebugText2" Text="Test" Canvas.Left="100" Canvas.Top="20" FontSize="24" Foreground="Orange" />
+                        <TextBlock Name="DebugText" Text="Test" Canvas.Left="-300" Canvas.Top="0" FontSize="24" Foreground="Orange" />
+                        <TextBlock Name="DebugText2" Text="Test" Canvas.Left="-300" Canvas.Top="20" FontSize="24" Foreground="Orange" />
                     </Canvas>
                 </Border>
                 <Canvas Width="768" Height="720">

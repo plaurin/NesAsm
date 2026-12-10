@@ -36,16 +36,21 @@ public class PPUInstance
     private byte _ppuScrollY;
 
     private readonly (int NametableIndex, byte ScrollXValue, byte ScrollYValue)[] _scrollRecord = new (int, byte, byte)[240];
-    private void UpdateScrollPosition(bool isAddr = false)
+    private void UpdateScrollPosition(bool isAddr = false, bool isScroll = false)
     {
-        //if (isAddr && _scanline < 239)
-        //{
-        //    _scrollRecord[_scanline + 1] = (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline));
-        //}
-        //else
+        if (_scanline < 239)
+        {
+            if (isAddr)
+                _scrollRecord[_scanline + 1] = (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline));
+            else if (isScroll)
+                _scrollRecord[_scanline + 1] = (InternalNametable, InternalScrollX, InternalScrollY);
+            else { }
+        }
+        else
         {
             var line = _scanline >= 240 ? 0 : _scanline + 1;
             _scrollRecord[line] = (InternalNametable, InternalScrollX, InternalScrollY);
+            //_scrollRecord[line] = (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline));
         }
     }
 
@@ -226,7 +231,7 @@ public class PPUInstance
                     _t = (ushort)(_t & 0x8FFF | (value & 0x07) << 12); // Fine Y
                     _t = (ushort)(_t & 0xFC1F | (value & 0xF8) << 2); // Coarse Y
                 }
-                UpdateScrollPosition();
+                UpdateScrollPosition(isScroll: true);
                 _scrollLatch = !_scrollLatch;
                 break;
             case PPUADDR:

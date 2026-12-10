@@ -17,6 +17,8 @@ public partial class PPUWindow : Window
 
     private readonly SKBitmap _bitmap;
     private readonly SKCanvas _canvas;
+    private readonly SKPaint _scrollBorderPaint;
+    private readonly SKPaint _scrollFillPaint;
     private readonly SKPaint _attributeGridPaint;
     private readonly SKPaint _tileGridPaint;
     private readonly WriteableBitmap _writeableBitmap1;
@@ -45,6 +47,19 @@ public partial class PPUWindow : Window
 
         _bitmap = new SKBitmap(256, 240);
         _canvas = new SKCanvas(_bitmap);
+
+        _scrollBorderPaint = new SKPaint
+        {
+            Style = SKPaintStyle.Stroke,
+            Color = SKColors.White,
+            StrokeWidth = 1,
+        };
+
+        _scrollFillPaint = new SKPaint
+        {
+            Style = SKPaintStyle.Fill,
+            Color = SKColors.White.WithAlpha(32),
+        };
 
         _attributeGridPaint = new SKPaint
         {
@@ -79,12 +94,11 @@ public partial class PPUWindow : Window
 
     private void OnImagePointerMoved(object? sender, PointerEventArgs e)
     {
-        var image = sender as Image;
-        if (image != null && _runner != null)
+        if (sender as Image != null && _runner != null)
         {
-            var position = e.GetPosition(image);
+            var position = e.GetPosition(sender as Image);
 
-            var nametable = image.Name![^1];
+            var nametable = ((Image)sender).Name![^1];
             var nametableIndex = int.Parse(nametable.ToString());
             var patternX = (int)(position.X / 8);
             var patternY = (int)(position.Y / 8);
@@ -117,15 +131,6 @@ public partial class PPUWindow : Window
 
             PaletteIndexText.Text = paletteIndex.ToString();
             PaletteAddrText.Text = $"{0x3F00 + paletteIndex * 4:X4}";
-
-            MirroringText.Text = _runner.Cart.Mirroring switch
-            {
-                MirroringMode.SingleScreenA => "Mirroring : Single Screen A",
-                MirroringMode.SingleScreenB => "Mirroring : Single Screen B",
-                MirroringMode.Vertical => "Mirroring : Vertical",
-                MirroringMode.Horizontal => "Mirroring : Horizontal",
-                _ => throw new NotImplementedException(),
-            };
         }
     }
 
@@ -137,10 +142,19 @@ public partial class PPUWindow : Window
     {
         var buffers = _runner!.PPU.Renderer.DrawNametables();
 
-        Render(buffers[0], _writeableBitmap0);
-        Render(buffers[1], _writeableBitmap1);
-        Render(buffers[2], _writeableBitmap2);
-        Render(buffers[3], _writeableBitmap3);
+        Render(0, buffers[0], _writeableBitmap0);
+        Render(1, buffers[1], _writeableBitmap1);
+        Render(2, buffers[2], _writeableBitmap2);
+        Render(3, buffers[3], _writeableBitmap3);
+
+        MirroringText.Text = _runner.Cart.Mirroring switch
+        {
+            MirroringMode.SingleScreenA => "Mirroring : Single Screen A",
+            MirroringMode.SingleScreenB => "Mirroring : Single Screen B",
+            MirroringMode.Vertical => "Mirroring : Vertical",
+            MirroringMode.Horizontal => "Mirroring : Horizontal",
+            _ => throw new NotImplementedException(),
+        };
 
         Nametable0.InvalidateVisual();
         Nametable1.InvalidateVisual();
@@ -148,7 +162,7 @@ public partial class PPUWindow : Window
         Nametable3.InvalidateVisual();
     }
 
-    private void Render(byte[] buffer, WriteableBitmap writeableBitmap)
+    private void Render(int nametableIndex, byte[] buffer, WriteableBitmap writeableBitmap)
     {
         var pixelsPtr = _bitmap.GetPixels();
         unsafe
@@ -170,6 +184,8 @@ public partial class PPUWindow : Window
 
         if (ShowAttributeGridCheck.IsChecked.GetValueOrDefault())
             RenderAttributeGrid();
+
+        RenderScrollWindow(nametableIndex);
 
         using var frameBuffer = writeableBitmap.Lock();
         unsafe
@@ -196,5 +212,51 @@ public partial class PPUWindow : Window
 
         for (var y = 15; y < 240; y += 16)
             _canvas.DrawLine(0, y, 255, y, _attributeGridPaint);
+    }
+
+    private void RenderScrollWindow(int nametableIndex)
+    {
+        void DrawRect(int rectNametableIndex, SKRect rect)
+        {
+            if (nametableIndex == rectNametableIndex)
+            {
+                _canvas.DrawRect(rect, _scrollFillPaint);
+                _canvas.DrawRect(rect, _scrollBorderPaint);
+            }
+            else
+            {
+                nametableIndex += rectNametableIndex;
+                var nametableRect = new SKRect(nametableIndex % 2 * 256, nametableIndex / 2 * 240, nametableIndex % 2 * 256 + 255, nametableIndex / 2 * 240 + 239);
+                nametableRect.Intersect(rect);
+
+                if (!nametableRect.IsEmpty)
+                {
+                    // Extra -1 on Left and Top to hide line
+                    if (nametableIndex % 2 == 1) { nametableRect.Left -= 257; nametableRect.Right -= 256; }
+                    if (nametableIndex / 2 == 1) { nametableRect.Top -= 241; nametableRect.Bottom -= 240; }
+
+                    _canvas.DrawRect(nametableRect, _scrollFillPaint);
+                    _canvas.DrawRect(nametableRect, _scrollBorderPaint);
+                }
+            }
+        }
+
+        var recordScanlineIndex = 0;
+        var record = _runner!.PPU.ScrollRecord[recordScanlineIndex];
+
+        for (int y = 0; y < _runner!.PPU.ScrollRecord.Length; y++)
+        {
+            var scanlineRecord = _runner!.PPU.ScrollRecord[y];
+
+            if (record.NametableIndex != scanlineRecord.NametableIndex || record.ScrollX != scanlineRecord.ScrollX || record.ScrollY != scanlineRecord.ScrollY)
+            {
+                DrawRect(record.NametableIndex, new SKRect(record.ScrollX, recordScanlineIndex, record.ScrollX + 255, y - 1));
+
+                record = scanlineRecord;
+                recordScanlineIndex = y;
+            }
+        }
+
+        DrawRect(record.NametableIndex, new SKRect(record.ScrollX, record.ScrollY + recordScanlineIndex, record.ScrollX + 255, record.ScrollY + 239));
     }
 }
