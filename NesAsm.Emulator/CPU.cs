@@ -100,6 +100,17 @@ public class CPU
         _bFlags = false;
     }
 
+    public void Reset()
+    {
+        _a = 0;
+        _x = 0;
+        _y = 0;
+
+        _pc = Cart.ResetAddress;
+        _sp = 0xFD;
+        SetP(0x24);
+    }
+
     public override string ToString() => $"""
         PC:{_pc:X4} A:{_a:X2} X:{_x:X2} Y:{_y:X2} 
         {(_carry ? "C" : "c")}{(_zero ? "Z" : "z")}{(_negative ? "N" : "n")}{(_interrupt ? "I" : "i")} 

@@ -15,7 +15,7 @@
                 <MenuItem Name="Mapper0RomsMenuItem" Header="_Mapper 0" />
                 <MenuItem Name="Mapper1RomsMenuItem" Header="_Mapper 1" />
             </MenuItem>
-            <MenuItem Header="Game">
+            <MenuItem Name="GameMenu" Header="Game">
                 <MenuItem Name="Speed" Header="Speed" />
             </MenuItem>
             <MenuItem Header="_Database">

@@ -149,6 +149,8 @@ public class NesRunner
     private Action? _vblankAction;
     private void SetVBlankAction(Action action) => _vblankAction = action;
 
+    public void Reset() => _cpu.Reset();
+
     public Task RunGame(CancellationToken cancellationToken, Action draw)
     {
         try

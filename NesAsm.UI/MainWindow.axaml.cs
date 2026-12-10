@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         topLevel!.KeyUp += OnKeyUp;
 
         MainMenu.KeyDown += OnKeyDown;
-        MainMenu.IsEnabled = false;
+        ToggleMenu(false);
 
         _database = new Database(GameDataFolder());
 
@@ -106,7 +106,7 @@ public partial class MainWindow : Window
         //Task.Run(() => NesApiCSharp.RunGame(draw: Draw, reset: ImageLoading.Reset, nmi: ImageLoading.Nmi)).ConfigureAwait(false);
     }
 
-    private string GameDataFolder()
+    private static string GameDataFolder()
     {
         const string projectFolder = "NesAsm.UI";
         var cur = Directory.GetCurrentDirectory();
@@ -158,6 +158,11 @@ public partial class MainWindow : Window
         AddSpeedInMenu(30, Speed);
         AddSpeedInMenu(15, Speed);
         AddSpeedInMenu(6, Speed);
+
+        // Game Menu
+        AddItemInMenu(GameMenu, "Resume", () => ToggleMenu(false));
+        AddItemInMenu(GameMenu, "Reset", () => { _runner?.Reset(); ToggleMenu(false); });
+        AddItemInMenu(GameMenu, "PowerCycle", () => RunGame("Resume ROM", useLastSaveState: false));
 
         // Debug
         DebugPPUMenuItem.Click += (s, e) => ShowPPUDebugWindow();
@@ -211,9 +216,9 @@ public partial class MainWindow : Window
         _frameNumber = 0;
     }
 
-    private void RunGame(string gameName)
+    private void RunGame(string gameName, bool useLastSaveState = true)
     {
-        MainMenu.IsEnabled = false;
+        ToggleMenu(false);
 
         _cancellationTokenSource.Cancel();
         _cancellationTokenSource = new();
@@ -244,13 +249,13 @@ public partial class MainWindow : Window
                 var lastRomFile = Path.Combine(GameDataFolder(), "RomPath.txt");
                 if (!File.Exists(lastRomFile))
                 {
-                    MainMenu.IsEnabled = true;
+                    ToggleMenu(true);
                     return;
                 }
 
                 var romPath2 = File.ReadAllText(lastRomFile);
 
-                ChangeGame(romPath2, cancellationToken);
+                ChangeGame(romPath2, cancellationToken, useLastSaveState);
                 break;
             default:
                 ChangeGame(gameName, cancellationToken);
@@ -258,7 +263,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ChangeGame(string romPath, CancellationToken cancellationToken)
+    private void ChangeGame(string romPath, CancellationToken cancellationToken, bool useLastSaveState = true)
     {
         _runner = new NesRunner(Cart.Create(romPath));
         Title = Path.GetFileName(romPath);
@@ -298,9 +303,12 @@ public partial class MainWindow : Window
         _runner.RefreshCheats(_database.GetActiveCheatsInfo());
 
         // Resume from Save State
-        var saveState = _database.GetLastSaveState();
-        if (saveState != null)
-            _runner.RestoreState(saveState);
+        if (useLastSaveState)
+        {
+            var saveState = _database.GetLastSaveState();
+            if (saveState != null)
+                _runner.RestoreState(saveState);
+        }
 
         InitRenderTarget(_runner.GetScreen());
         Task.Run(() => _runner.RunGame(cancellationToken, draw: Draw), cancellationToken).ConfigureAwait(false);
@@ -341,9 +349,9 @@ public partial class MainWindow : Window
         if (e.PhysicalKey == PhysicalKey.S) InputManager.SetState(7, false);
     }
 
-    private void ToggleMenu()
+    private void ToggleMenu(bool? overrideValue = null)
     {
-        MainMenu.IsEnabled = !MainMenu.IsEnabled;
+        MainMenu.IsEnabled = overrideValue ?? !MainMenu.IsEnabled;
         MainMenu.Close();
         if (_runner != null) _runner.IsPaused = MainMenu.IsEnabled;
         PauseOverlay.IsVisible = MainMenu.IsEnabled;
@@ -429,7 +437,6 @@ public partial class MainWindow : Window
         SaveStateView2.Execute(_runner!.RomPath, recording: _database.Recordings.ElementAt(1), frameSkip: 3, scale: 0.5f);
         SaveStateView3.Execute(_runner!.RomPath, saveState: _database.SaveStates.Last(), frameSkip: 3, scale: 0.25f, isOneFrame: true);
         SaveStateView4.Execute(_runner!.RomPath, recording: rec, frameSkip: 3, scale: 2);
-
     }
 
     private string GetInputStateString()
