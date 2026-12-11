@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -16,6 +17,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -54,6 +56,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        Closed += (s, e) => { if (Application.Current?.ApplicationLifetime is IControlledApplicationLifetime lifetime) lifetime.Shutdown(); };
+        Closing += (s, e) => SaveUI();
+
         var topLevel = TopLevel.GetTopLevel(this);
         topLevel!.KeyDown += OnKeyDown;
         topLevel!.KeyUp += OnKeyUp;
@@ -66,15 +71,6 @@ public partial class MainWindow : Window
         _bitmap = new SKBitmap(256, 240);
 
         InitMenu();
-        //_screen = PPU.GetScreen();
-
-        //writeableBitmap = new WriteableBitmap(
-        //    new PixelSize(_bitmap.Width, _bitmap.Height),
-        //    new Vector(96, 96),
-        //    PixelFormat.Bgra8888,
-        //    AlphaFormat.Opaque);
-
-        //Image.Source = writeableBitmap;
 
         _colorPalette = PPU.Colors.Select(c => new SKColor(c.r, c.g, c.b)).ToArray()!;
 
@@ -90,7 +86,7 @@ public partial class MainWindow : Window
         _savedStateTimer.Interval = TimeSpan.FromSeconds(2);
         _savedStateTimer.Tick += SavedStateTimer_Tick;
 
-        ShowPPUDebugWindow();
+        RestoreUI();
 
         var cancellationToken = _cancellationTokenSource.Token;
 
@@ -165,7 +161,7 @@ public partial class MainWindow : Window
         AddItemInMenu(GameMenu, "PowerCycle", () => RunGame("Resume ROM", useLastSaveState: false));
 
         // Debug
-        DebugPPUMenuItem.Click += (s, e) => ShowPPUDebugWindow();
+        DebugPPUMenuItem.Click += (s, e) => _ppuWindow!.Show();
     }
 
     private void AddRomInMenu(string romPath, MenuItem menu)
@@ -184,21 +180,6 @@ public partial class MainWindow : Window
         menuItem.Click += (s, e) => { action(); };
 
         menu.Items.Add(menuItem);
-    }
-
-    private void ShowPPUDebugWindow()
-    {
-        if (_ppuWindow == null)
-        {
-            _ppuWindow = new PPUWindow();
-            _ppuWindow.Position = new PixelPoint(1000, 100);
-            _ppuWindow.Closing += (sender, e) => { _ppuWindow.Hide(); e.Cancel = true; };
-
-            if (_runner != null)
-                _ppuWindow.SetRunner(_runner);
-        }
-
-        _ppuWindow.Show();
     }
 
     private void InitRenderTarget(byte[] target)
@@ -466,6 +447,51 @@ public partial class MainWindow : Window
         }
 
         Close();
+    }
+
+    private bool _hasSaved;
+    private void SaveUI()
+    {
+        if (_hasSaved) return;
+        _hasSaved = true;
+
+        var sb = new StringBuilder();
+        
+        sb.AppendLine($"Main={Position.X},{Position.Y}");
+        sb.AppendLine($"PPUDebugShow={_ppuWindow!.IsVisible}");
+        sb.AppendLine($"PPUDebug={_ppuWindow.Position.X},{_ppuWindow.Position.Y}");
+
+        File.WriteAllText(Path.Combine(GameDataFolder(), "NesUI.txt"), sb.ToString());
+    }
+
+    private void RestoreUI()
+    {
+        if (!File.Exists(Path.Combine(GameDataFolder(), "NesUI.txt"))) return;
+
+        PixelPoint ExtractPosition(string[] lines, string key)
+        {
+            var main = lines.Single(l => l.StartsWith($"{key}="));
+            var position = main.Split('=')[1].Split(',');
+            return new PixelPoint(int.Parse(position[0]), int.Parse(position[1]));
+        }
+
+        bool ExtractBool(string[] lines, string key)
+        {
+            var main = lines.Single(l => l.StartsWith($"{key}="));
+            return bool.Parse(main.Split('=')[1]);
+        }
+
+        var savedUILines = File.ReadAllLines(Path.Combine(GameDataFolder(), "NesUI.txt"));
+        Position = ExtractPosition(savedUILines, "Main");
+
+        _ppuWindow = new PPUWindow
+        {
+            Position = ExtractPosition(savedUILines, "PPUDebug")
+        };
+        _ppuWindow.Closing += (sender, e) => { _ppuWindow.Hide(); e.Cancel = true; };
+
+        if (ExtractBool(savedUILines, "PPUDebugShow"))
+            _ppuWindow.Show();
     }
 
     bool _canDraw = false;
