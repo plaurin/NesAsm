@@ -14,7 +14,7 @@
             <MenuItem Name="Refresh" Header="Refresh" />
         </Menu>
         <TabControl>
-            <TabItem Header="Nametables">
+            <TabItem Name="NametablesTab" Header="Nametables">
                 <StackPanel Orientation="Horizontal">
                     <Canvas Name="NametableCanvas" Width="512" Height="480">
                         <StackPanel Orientation="Horizontal">
@@ -58,11 +58,31 @@
                     </StackPanel>
                 </StackPanel>
             </TabItem>
-            <TabItem Header="CHR">
+            <TabItem Name="CHRTab" Header="CHR">
+                <StackPanel Orientation="Horizontal">
+                    <Canvas Name="ChrCanvas" Width="256" Height="512">
+                        <StackPanel>
+                            <Image Name="Chr0" Width="256" Height="256" RenderOptions.BitmapInterpolationMode="None" />
+                            <Image Name="Chr1" Width="256" Height="256" RenderOptions.BitmapInterpolationMode="None" />
+                        </StackPanel>
+                        <Rectangle Name="ChrSelection" Width="16" Height="16" Stroke="White" StrokeThickness="1" />
+                    </Canvas>
+                    <StackPanel Width="200">
+                        <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto">
+                            <TextBlock Text="Tile" Grid.Row="0" Grid.Column="0" />
+                            <TextBlock Text="Palette" Grid.Row="1" Grid.Column="0" />
+
+                            <TextBlock Name="TileInfoText" Text="D9 $1D90" Grid.Row="0" Grid.Column="1" />
+                            <ComboBox Name="PaletteComboBox" Grid.Row="1" Grid.Column="1" />
+                        </Grid>
+
+                        <CheckBox Name="Sptite8x16Check">8x16 Sprites</CheckBox>
+                    </StackPanel>
+                </StackPanel>
             </TabItem>
-            <TabItem Header="Sprites">
+            <TabItem Name="SpritesTab" Header="Sprites">
             </TabItem>
-            <TabItem Header="Palette">
+            <TabItem Name="PalettesTab" Header="Palettes">
             </TabItem>
         </TabControl>
     </DockPanel>
