@@ -76,7 +76,7 @@
                             <ComboBox Name="PaletteComboBox" Grid.Row="1" Grid.Column="1" />
                         </Grid>
 
-                        <CheckBox Name="Sptite8x16Check">8x16 Sprites</CheckBox>
+                        <CheckBox Name="Sprite8x16Check">8x16 Sprites</CheckBox>
                     </StackPanel>
                 </StackPanel>
             </TabItem>

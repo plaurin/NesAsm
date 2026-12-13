@@ -8,6 +8,8 @@ using NesAsm.Emulator;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 
 namespace NesAsm.UI.Windows;
 
@@ -175,7 +177,7 @@ public partial class PPUWindow : Window
             Canvas.SetLeft(ChrSelection, patternX * 16);
             Canvas.SetTop(ChrSelection, (chrTableIndex % 2) * ChrHeight * 2 + patternY * 16);
 
-            var tileIndex = Sptite8x16Check.IsChecked.GetValueOrDefault()
+            var tileIndex = Sprite8x16Check.IsChecked.GetValueOrDefault()
                 ? patternX * 2 + patternY % 2 + (patternY / 2) * 32
                 : patternX + patternY * 16;
 
@@ -217,7 +219,7 @@ public partial class PPUWindow : Window
 
     private void RenderCHR()
     {
-        var buffers = _runner!.PPU.Renderer.DrawCHR(PaletteComboBox.SelectedIndex, Sptite8x16Check.IsChecked.GetValueOrDefault());
+        var buffers = _runner!.PPU.Renderer.DrawCHR(PaletteComboBox.SelectedIndex, Sprite8x16Check.IsChecked.GetValueOrDefault());
 
         Render(buffers[0], _writeableBitmapChr0, ChrWidth, ChrHeight);
         Render(buffers[1], _writeableBitmapChr1, ChrWidth, ChrHeight);
@@ -332,5 +334,56 @@ public partial class PPUWindow : Window
         }
 
         DrawRect(record.NametableIndex, new SKRect(record.ScrollX, record.ScrollY + recordScanlineIndex, record.ScrollX + 255, record.ScrollY + 239));
+    }
+
+    public void SaveUI(StringBuilder sb)
+    {
+        sb.AppendLine($"ShowAttributeGrid={ShowAttributeGridCheck.IsChecked}");
+        sb.AppendLine($"ShowTileGrid={ShowTileGridCheck.IsChecked}");
+
+        sb.AppendLine($"8x16Sprite={Sprite8x16Check.IsChecked}");
+        sb.AppendLine($"ChrPalette={PaletteComboBox.SelectedIndex}");
+
+        var selectedTab = NametablesTab.IsSelected
+            ? "Nametables"
+            : CHRTab.IsSelected
+                ? "CHR"
+                : "Other";
+
+        sb.AppendLine($"PPUDebugTab={selectedTab}");
+    }
+
+    public void RestoreUI(string[] savedUILines)
+    {
+        string? ExtractString(string key)
+        {
+            var keyValue = savedUILines.SingleOrDefault(l => l.StartsWith($"{key}="));
+            return keyValue?.Split('=')[1];
+        }
+
+        bool ExtractBool(string key)
+        {
+            var value = ExtractString(key);
+            return value != null && bool.Parse(value);
+        }
+
+        int ExtractInt(string key)
+        {
+            var value = ExtractString(key);
+            return value != null ? int.Parse(value) : 0;
+        }
+
+        // Nametable tab
+        if (ExtractBool("ShowAttributeGrid")) ShowAttributeGridCheck.IsChecked = true;
+        if (ExtractBool("ShowTileGrid")) ShowTileGridCheck.IsChecked = true;
+
+        // Chr tab
+        if (ExtractBool("8x16Sprite")) Sprite8x16Check.IsChecked = true;
+        PaletteComboBox.SelectedIndex = ExtractInt("ChrPalette");
+
+        // Active tab
+        var activeTab = ExtractString("PPUDebugTab");
+        if (activeTab == "Nametables") NametablesTab.IsSelected = true;
+        if (activeTab == "CHR") CHRTab.IsSelected = true;
     }
 }

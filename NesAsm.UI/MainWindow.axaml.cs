@@ -461,6 +461,8 @@ public partial class MainWindow : Window
         sb.AppendLine($"PPUDebugShow={_ppuWindow!.IsVisible}");
         sb.AppendLine($"PPUDebug={_ppuWindow.Position.X},{_ppuWindow.Position.Y}");
 
+        _ppuWindow.SaveUI(sb);
+
         File.WriteAllText(Path.Combine(GameDataFolder(), "NesUI.txt"), sb.ToString());
     }
 
@@ -492,6 +494,8 @@ public partial class MainWindow : Window
 
         if (ExtractBool(savedUILines, "PPUDebugShow"))
             _ppuWindow.Show();
+
+        _ppuWindow.RestoreUI(savedUILines);
     }
 
     bool _canDraw = false;
