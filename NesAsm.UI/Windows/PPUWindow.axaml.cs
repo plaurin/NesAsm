@@ -36,6 +36,8 @@ public partial class PPUWindow : Window
     private readonly WriteableBitmap _writeableBitmap3;
     private readonly WriteableBitmap _writeableBitmapChr0;
     private readonly WriteableBitmap _writeableBitmapChr1;
+    private readonly ScrollingInfo[] _scrollingLog = new ScrollingInfo[5];
+    private int _scrollingLogIndex = 0;
 
     public PPUWindow()
     {
@@ -114,8 +116,8 @@ public partial class PPUWindow : Window
 
     public void UpdateFrame()
     {
-        if (_runner!.Frame % 8 == 0)
-            Dispatcher.UIThread.Post(Render);
+        if (_runner!.Frame % 8 == 0 || _runner!.IsPaused)
+            Render();
     }
 
     private void InitMenu()
@@ -195,12 +197,19 @@ public partial class PPUWindow : Window
 
     private void RenderNametables()
     {
+        UpdateScrollingInfo();
+
         var buffers = _runner!.PPU.Renderer.DrawNametables();
 
         RenderNametable(0, buffers[0], _writeableBitmap0);
         RenderNametable(1, buffers[1], _writeableBitmap1);
         RenderNametable(2, buffers[2], _writeableBitmap2);
         RenderNametable(3, buffers[3], _writeableBitmap3);
+
+        Nametable0.InvalidateVisual();
+        Nametable1.InvalidateVisual();
+        Nametable2.InvalidateVisual();
+        Nametable3.InvalidateVisual();
 
         MirroringText.Text = _runner.Cart.Mirroring switch
         {
@@ -210,12 +219,39 @@ public partial class PPUWindow : Window
             MirroringMode.Horizontal => "Mirroring : Horizontal",
             _ => throw new NotImplementedException(),
         };
-
-        Nametable0.InvalidateVisual();
-        Nametable1.InvalidateVisual();
-        Nametable2.InvalidateVisual();
-        Nametable3.InvalidateVisual();
     }
+
+    private void UpdateScrollingInfo()
+    {
+        byte recordScanlineIndex = 0;
+        var record = _runner!.PPU.ScrollRecord[recordScanlineIndex];
+        _scrollingLogIndex = 0;
+
+        for (byte y = 0; y < _runner!.PPU.ScrollRecord.Length; y++)
+        {
+            var scanlineRecord = _runner!.PPU.ScrollRecord[y];
+
+            if (record.NametableIndex != scanlineRecord.NametableIndex || record.ScrollX != scanlineRecord.ScrollX || record.ScrollY != scanlineRecord.ScrollY)
+            {
+                _scrollingLog[_scrollingLogIndex++] = new ScrollingInfo(recordScanlineIndex, record.NametableIndex, record.ScrollX, recordScanlineIndex, (byte)(y - recordScanlineIndex));
+
+                record = scanlineRecord;
+                recordScanlineIndex = y;
+            }
+        }
+
+        _scrollingLog[_scrollingLogIndex++] = new ScrollingInfo(recordScanlineIndex, record.NametableIndex, record.ScrollX, (byte)(record.ScrollY + recordScanlineIndex), (byte)(240 - recordScanlineIndex));
+
+        ScrollingList.Items.Clear();
+        for (int i = 0; i < _scrollingLogIndex; i++)
+        {
+            ScrollingList.Items.Add($"[{_scrollingLog[i].Scanline:X2}] N {_scrollingLog[i].NametableIndex:X2} X {_scrollingLog[i].X:X2}, Y {_scrollingLog[i].Y:X2} H {_scrollingLog[i].Height:X2}");
+        }
+
+        ScrollingList.InvalidateVisual();
+    }
+
+    private record ScrollingInfo(int Scanline, int NametableIndex, byte X, byte Y, byte Height);
 
     private void RenderCHR()
     {
@@ -292,12 +328,17 @@ public partial class PPUWindow : Window
 
     private void RenderScrollWindow(int nametableIndex)
     {
+        void DrawAdjustedRect(int rectNametableIndex, SKRect rect)
+        {
+            _canvasNametable.DrawRect(rect, _scrollFillPaint);
+            _canvasNametable.DrawRect(rect, _scrollBorderPaint);
+        }
+
         void DrawRect(int rectNametableIndex, SKRect rect)
         {
             if (nametableIndex == rectNametableIndex)
             {
-                _canvasNametable.DrawRect(rect, _scrollFillPaint);
-                _canvasNametable.DrawRect(rect, _scrollBorderPaint);
+                DrawAdjustedRect(rectNametableIndex, rect);
             }
             else
             {
@@ -311,12 +352,12 @@ public partial class PPUWindow : Window
                     if (nametableIndex % 2 == 1) { nametableRect.Left -= 257; nametableRect.Right -= NametableWidth; }
                     if (nametableIndex / 2 == 1) { nametableRect.Top -= 241; nametableRect.Bottom -= NametableHeight; }
 
-                    _canvasNametable.DrawRect(nametableRect, _scrollFillPaint);
-                    _canvasNametable.DrawRect(nametableRect, _scrollBorderPaint);
+                    DrawAdjustedRect(nametableIndex, nametableRect);
                 }
             }
         }
 
+        // TODO Use _scrollingLog
         var recordScanlineIndex = 0;
         var record = _runner!.PPU.ScrollRecord[recordScanlineIndex];
 

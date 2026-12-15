@@ -55,6 +55,8 @@
                         <TextBlock Name="MirroringText" Text="Horizontal mirroring" />
                         <CheckBox Name="ShowAttributeGridCheck">Show Attribute Grid</CheckBox>
                         <CheckBox Name="ShowTileGridCheck">Show Tile Grid</CheckBox>
+                        <TextBlock Text="Scrolling:" />
+                        <ListBox Name="ScrollingList" />
                     </StackPanel>
                 </StackPanel>
             </TabItem>

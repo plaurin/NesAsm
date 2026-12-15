@@ -162,6 +162,8 @@ public partial class MainWindow : Window
 
         // Debug
         DebugPPUMenuItem.Click += (s, e) => _ppuWindow!.Show();
+
+        AddItemInMenu(StepsMenuItem, "One Frame", () => StepOneFrame());
     }
 
     private void AddRomInMenu(string romPath, MenuItem menu)
@@ -307,6 +309,7 @@ public partial class MainWindow : Window
         if (e.PhysicalKey == PhysicalKey.Backspace) ToggleReverse();
         if (e.PhysicalKey == PhysicalKey.R) ToggleRecording();
         if (e.PhysicalKey == PhysicalKey.P) PlayRecording();
+        if (e.PhysicalKey == PhysicalKey.F11) StepOneFrame();
 
         if (e.PhysicalKey == PhysicalKey.ArrowLeft) InputManager.SetState(0, true);
         if (e.PhysicalKey == PhysicalKey.ArrowRight) InputManager.SetState(1, true);
@@ -387,6 +390,11 @@ public partial class MainWindow : Window
     {
         var recording = _database.Recordings.First();
         _runner?.PlayRecording(recording.State.ToArray(), recording.Inputs);
+    }
+
+    private void StepOneFrame()
+    {
+        _runner?.StepOneFrame();
     }
 
     private void SaveState()
@@ -513,9 +521,8 @@ public partial class MainWindow : Window
         _isRendering = true;
 
         Dispatcher.UIThread.Post(() => DrawLoop());
-        _canDraw = false;
 
-        _ppuWindow?.UpdateFrame();
+        _canDraw = false;
 
         var frameTime = _watch.Elapsed - _lastWatch;
         if (frameTime.TotalMilliseconds < FrameSpan) Task.Delay((int)(FrameSpan - frameTime.TotalMilliseconds)).Wait();
@@ -578,6 +585,8 @@ public partial class MainWindow : Window
         }
 
         //PPU.Log($"End draw UI frame {_frameNumber}");
+
+        _ppuWindow?.UpdateFrame();
 
         Image.InvalidateVisual();
         //Task.Delay(300).Wait();

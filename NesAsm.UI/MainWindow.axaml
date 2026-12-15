@@ -23,6 +23,7 @@
             </MenuItem>
             <MenuItem Header="Debug">
                 <MenuItem Name="DebugPPUMenuItem" Header="PPU" />
+                <MenuItem Name="StepsMenuItem" Header="PPU" />
             </MenuItem>
         </Menu>
         <StackPanel>

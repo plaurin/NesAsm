@@ -144,6 +144,12 @@ public class NesRunner
         return (state, inputs.Reverse<byte>().ToArray());
     }
 
+    private int _frameToRun = 0;
+    public void StepOneFrame()
+    {
+        _frameToRun = Frame;
+    }
+
     public void RefreshCheats(IEnumerable<(ushort Address, byte Value, byte? Compare)> activeCheatsInfo) => _memory.RefreshCheats(activeCheatsInfo);
 
     private Action? _vblankAction;
@@ -167,7 +173,7 @@ public class NesRunner
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                if (IsPaused) continue;
+                if (IsPaused && _frameToRun < Frame) continue;
 
                 if (_cpu.PC == 0x8624) { }
 

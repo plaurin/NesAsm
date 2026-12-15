@@ -38,19 +38,20 @@ public class PPUInstance
     private readonly (int NametableIndex, byte ScrollXValue, byte ScrollYValue)[] _scrollRecord = new (int, byte, byte)[240];
     private void UpdateScrollPosition(bool isAddr = false, bool isScroll = false)
     {
+        void Update(int line, (int NametableIndex, byte ScrollXValue, byte ScrollYValue) value) => _scrollRecord[line] = value;
+
         if (_scanline < 239)
         {
             if (isAddr)
-                _scrollRecord[_scanline + 1] = (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline));
+                Update(_scanline + 1, (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline)));
             else if (isScroll)
-                _scrollRecord[_scanline + 1] = (InternalNametable, InternalScrollX, InternalScrollY);
+                Update(_scanline + 1, (InternalNametable, InternalScrollX, InternalScrollY));
             else { }
         }
         else
         {
             var line = _scanline >= 240 ? 0 : _scanline + 1;
-            _scrollRecord[line] = (InternalNametable, InternalScrollX, InternalScrollY);
-            //_scrollRecord[line] = (InternalNametable, InternalScrollX, (byte)(InternalScrollY - _scanline));
+            Update(line, (InternalNametable, InternalScrollX, InternalScrollY));
         }
     }
 
@@ -351,6 +352,7 @@ public class PPUInstance
                 if (_scanline == 0 && _scanlineCycle == 0)
                 {
                     _ppuStatus &= 0x3F;
+                    _scrollRecord[_scanline + 1] = _scrollRecord[_scanline];
                 }
 
                 _scanlineCycle++;
