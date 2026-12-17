@@ -233,7 +233,8 @@ public partial class PPUWindow : Window
 
             if (record.NametableIndex != scanlineRecord.NametableIndex || record.ScrollX != scanlineRecord.ScrollX || record.ScrollY != scanlineRecord.ScrollY)
             {
-                _scrollingLog[_scrollingLogIndex++] = new ScrollingInfo(recordScanlineIndex, record.NametableIndex, record.ScrollX, recordScanlineIndex, (byte)(y - recordScanlineIndex));
+                _scrollingLogIndex = Math.Min(4, _scrollingLogIndex + 1);
+                _scrollingLog[_scrollingLogIndex] = new ScrollingInfo(recordScanlineIndex, record.NametableIndex, record.ScrollX, recordScanlineIndex, (byte)(y - recordScanlineIndex));
 
                 record = scanlineRecord;
                 recordScanlineIndex = y;
