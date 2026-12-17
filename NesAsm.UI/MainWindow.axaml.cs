@@ -248,6 +248,11 @@ public partial class MainWindow : Window
 
     private void ChangeGame(string romPath, CancellationToken cancellationToken, bool useLastSaveState = true)
     {
+        if (_runner != null)
+        {
+            File.WriteAllText(Path.Combine(GameDataFolder(), "RomPath.txt"), romPath);
+        }
+
         _runner = new NesRunner(Cart.Create(romPath));
         Title = Path.GetFileName(romPath);
 
