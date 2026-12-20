@@ -371,3 +371,4 @@ FodyWeavers.xsd
 /NesAsm.Recompiler/output/
 /NesAsm.Emulator.Tests/rom
 /NesAsm.UI/GameData/
+/NesAsm.RetroAchievements.Tests/Keys.txt
