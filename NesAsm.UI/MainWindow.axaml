@@ -41,6 +41,7 @@
                 </Border>
                 <Canvas Width="768" Height="720">
                     <TextBlock Name="SavedStateOverlay" Canvas.Left="20" Canvas.Top="20" Text="Saved state" FontSize="18" Foreground="White" IsVisible="False" />
+                    <TextBlock Name="LogActiveOverlay" Canvas.Left="200" Canvas.Top="20" Text="Logging" FontSize="18" Foreground="White" IsVisible="False" />
                 </Canvas>
                 <Border Name="LoadOverlay" Background="#C0888888" IsVisible="False">
                     <StackPanel VerticalAlignment="Center">

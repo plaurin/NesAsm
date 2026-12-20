@@ -87,6 +87,9 @@ public class NesMemory
 
     public void Write(ushort address, byte value, bool? shouldRecord = true)
     {
+        if ((address == 0x2000 || address == 0x2005 || address == 0x2006) && _ppu.Scanline < 240)
+            Logger.LogAppend($"PC {_cpu.PC:X4} ");
+
         if (address < 0x800)
             _ram[address] = value;
         else if (address >= 0x2000 && address <= 0x3FFF)

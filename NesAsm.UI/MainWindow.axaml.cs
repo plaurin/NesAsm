@@ -315,6 +315,7 @@ public partial class MainWindow : Window
         if (e.PhysicalKey == PhysicalKey.R) ToggleRecording();
         if (e.PhysicalKey == PhysicalKey.P) PlayRecording();
         if (e.PhysicalKey == PhysicalKey.F11) StepOneFrame();
+        if (e.PhysicalKey == PhysicalKey.L) ToggleLogging();
 
         if (e.PhysicalKey == PhysicalKey.ArrowLeft) InputManager.SetState(0, true);
         if (e.PhysicalKey == PhysicalKey.ArrowRight) InputManager.SetState(1, true);
@@ -360,6 +361,12 @@ public partial class MainWindow : Window
     private void ToggleReverse()
     {
         if (_runner != null) _runner.IsReverse = !_runner.IsReverse;
+    }
+
+    private void ToggleLogging()
+    {
+        Logger.IsActive = !Logger.IsActive;
+        LogActiveOverlay.IsVisible = Logger.IsActive;
     }
 
     private void ToggleRecording()

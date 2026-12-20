@@ -1,7 +1,7 @@
-﻿using System;
+﻿using BigGustave.PngUtil;
+using System;
 using System.Diagnostics;
 using System.Linq;
-using BigGustave.PngUtil;
 
 namespace NesAsm.Utilities
 {
